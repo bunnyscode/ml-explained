@@ -1,0 +1,307 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Neural Network & NLP — Minimal Demo</title>
+  <style>
+    :root{
+      --bg:#0f1724;
+      --card:#0b1220;
+      --muted:#9aa7b2;
+      --accent:#7c5cff;
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial;
+    }
+    *{box-sizing:border-box}
+    html,body{height:100%}
+    body{
+      margin:0; background:linear-gradient(180deg,var(--bg) 0%, #08101a 100%); color:#e6eef6; display:flex; flex-direction:column; align-items:center; padding:24px; gap:32px;
+    }
+    .card{
+      width:980px; max-width:100%; background:linear-gradient(180deg,var(--card), rgba(11,18,32,0.95)); border-radius:14px; padding:22px; box-shadow:0 8px 30px rgba(2,6,23,0.7);
+      display:grid; grid-template-columns: 1fr 320px; gap:18px; align-items:start;
+    }
+    header{display:flex; align-items:center; gap:14px}
+    .logo{width:44px;height:44px;border-radius:10px;background:linear-gradient(135deg,var(--accent), #4ea6ff); display:grid; place-items:center; font-weight:700}
+    h1{font-size:18px;margin:0}
+    p.lead{margin:4px 0 0;color:var(--muted); font-size:13px}
+
+    .viz{background:linear-gradient(180deg, rgba(255,255,255,0.02), transparent); border-radius:10px; padding:18px; min-height:420px; display:flex; align-items:center; justify-content:center}
+    svg{width:100%; height:100%; display:block}
+
+    .controls{padding:12px; border-radius:10px; background:linear-gradient(180deg, rgba(255,255,255,0.02), transparent);}
+    label{display:block; font-size:13px; color:var(--muted); margin-bottom:6px}
+    .row{display:flex; gap:8px; align-items:center}
+    input[type=range], input[type=text]{width:100%}
+    .btn{display:inline-flex; align-items:center; justify-content:center; gap:8px; padding:8px 12px; border-radius:10px; border:0; background:linear-gradient(90deg,var(--accent), #4ea6ff); color: #061022; font-weight:600; cursor:pointer}
+    .btn.secondary{background:transparent; border:1px solid rgba(255,255,255,0.06); color:var(--muted); font-weight:600}
+    .muted{color:var(--muted); font-size:13px}
+
+    footer{grid-column:1/-1; display:flex; justify-content:space-between; align-items:center; margin-top:6px}
+    .meta{font-size:12px;color:var(--muted)}
+
+    .neuron{fill:rgba(255,255,255,0.06); stroke:rgba(255,255,255,0.06); transition:fill 240ms, transform 240ms}
+    .neuron.active{fill:var(--accent); transform:scale(1.08)}
+    .link{stroke:rgba(255,255,255,0.06); stroke-width:2; transition:stroke 220ms, stroke-width 220ms}
+
+    @media (max-width:900px){
+      .card{grid-template-columns:1fr;}
+      .controls{order:2}
+    }
+  </style>
+</head>
+<body>
+  <!-- Neural Network Card -->
+  <main class="card" role="main">
+    <div>
+      <header>
+        <div class="logo">NN</div>
+        <div>
+          <h1>Neural Network — Minimal demo</h1>
+          <p class="lead">Interactive visualization of a small feed-forward network. Adjust layers, randomize weights and run a feedforward pass.</p>
+        </div>
+      </header>
+
+      <section class="viz">
+        <svg id="svg" viewBox="0 0 900 420" preserveAspectRatio="xMidYMid meet"></svg>
+      </section>
+
+      <footer>
+        <div class="meta">Simple, minimal, responsive — no libraries</div>
+        <div class="meta">Made for learning</div>
+      </footer>
+    </div>
+
+    <aside class="controls">
+      <label>Hidden layers: <span id="layersCount">1</span></label>
+      <div class="row"><input id="layers" type="range" min="1" max="4" value="1" step="1"></div>
+      <label>Neurons per hidden layer: <span id="neuronsCount">4</span></label>
+      <div class="row"><input id="neurons" type="range" min="1" max="10" value="4" step="1"></div>
+
+      <div style="height:8px"></div>
+      <label class="muted">Inputs: 3 • Outputs: 1</label>
+      <div style="height:12px"></div>
+
+      <div style="display:flex; gap:8px; margin-top:6px">
+        <button id="rand" class="btn secondary">Randomize weights</button>
+        <button id="run" class="btn">Feedforward</button>
+      </div>
+    </aside>
+  </main>
+
+  <!-- NLP Card -->
+  <main class="card" role="main">
+    <div>
+      <header>
+        <div class="logo">NLP</div>
+        <div>
+          <h1>NLP — Minimal demo</h1>
+          <p class="lead">Type a sentence, watch tokens flow through embeddings and into a neural network for sentiment classification.</p>
+        </div>
+      </header>
+
+      <section class="viz">
+        <svg id="nlpSvg" viewBox="0 0 900 420" preserveAspectRatio="xMidYMid meet"></svg>
+      </section>
+
+      <footer>
+        <div class="meta">Tokens → Embeddings → Hidden layers → Sentiment</div>
+        <div class="meta">Green=Positive, Red=Negative, Purple=Neutral</div>
+      </footer>
+    </div>
+
+    <aside class="controls">
+      <label>Enter text:</label>
+      <input type="text" id="nlpInput" placeholder="Type a sentence..." />
+      <div style="height:12px"></div>
+      <button id="nlpRun" class="btn">Run NLP</button>
+    </aside>
+  </main>
+
+  <script>
+    // ===== Neural Network Demo Code (same as before) =====
+    const svg = document.getElementById('svg');
+    const layersRange = document.getElementById('layers');
+    const neuronsRange = document.getElementById('neurons');
+    const layersCountLabel = document.getElementById('layersCount');
+    const neuronsCountLabel = document.getElementById('neuronsCount');
+    const randBtn = document.getElementById('rand');
+    const runBtn = document.getElementById('run');
+
+    let model = { inputs:3, hiddenLayers: [4], outputs:1, weights: [] };
+
+    function initModel(){
+      const numHidden = parseInt(layersRange.value);
+      const numNeurons = parseInt(neuronsRange.value);
+      model.hiddenLayers = Array.from({length:numHidden}, ()=>numNeurons);
+      model.weights = [];
+
+      const shape = [model.inputs, ...model.hiddenLayers, model.outputs];
+      for(let i=0;i<shape.length-1;i++){
+        const rows = shape[i+1], cols = shape[i];
+        const mat = Array.from({length:rows},()=>Array.from({length:cols},()=>randomWeight()));
+        model.weights.push(mat);
+      }
+      render();
+    }
+    function randomWeight(){ return (Math.random()*2-1).toFixed(3); }
+
+    function render(){
+      layersCountLabel.textContent = model.hiddenLayers.length;
+      neuronsCountLabel.textContent = model.hiddenLayers[0];
+      const padding = 40;
+      const w = 900, h = 420;
+      const layers = [model.inputs, ...model.hiddenLayers, model.outputs];
+      const layerCount = layers.length;
+      const xStep = (w - padding*2) / (layerCount -1);
+      svg.innerHTML = '';
+      const coords = [];
+      layers.forEach((count, li)=>{
+        const x = padding + li * xStep;
+        const yStep = (h - padding*2) / (count -1 || 1);
+        coords[li] = [];
+        for(let n=0;n<count;n++){
+          const y = padding + (count===1? (h/2 -0) : n*yStep);
+          coords[li].push({x,y});
+          const circle = document.createElementNS('http://www.w3.org/2000/svg','circle');
+          circle.setAttribute('cx', x);
+          circle.setAttribute('cy', y);
+          circle.setAttribute('r', 20);
+          circle.setAttribute('class','neuron');
+          circle.setAttribute('data-layer',li);
+          circle.setAttribute('data-index',n);
+          svg.appendChild(circle);
+        }
+      });
+      model.weights.forEach((mat, wi)=>{
+        const fromCoords = coords[wi];
+        const toCoords = coords[wi+1];
+        for(let i=0;i<toCoords.length;i++){
+          for(let j=0;j<fromCoords.length;j++){
+            const a = fromCoords[j];
+            const b = toCoords[i];
+            const line = document.createElementNS('http://www.w3.org/2000/svg','line');
+            line.setAttribute('x1', a.x);
+            line.setAttribute('y1', a.y);
+            line.setAttribute('x2', b.x);
+            line.setAttribute('y2', b.y);
+            line.setAttribute('stroke-width', 2);
+            line.setAttribute('class','link');
+            svg.appendChild(line);
+          }
+        }
+      });
+    }
+
+    function feedforward(input){
+      const act = x=> 1/(1+Math.exp(-x));
+      const layers = [input];
+      for(let l=0;l<model.weights.length;l++){
+        const W = model.weights[l];
+        const prev = layers[l];
+        const next = new Array(W.length).fill(0);
+        for(let i=0;i<W.length;i++){
+          let s=0;
+          for(let j=0;j<W[i].length;j++) s += parseFloat(W[i][j]) * prev[j];
+          next[i] = act(s);
+        }
+        layers.push(next);
+      }
+      return layers;
+    }
+
+    layersRange.addEventListener('input', ()=>initModel());
+    neuronsRange.addEventListener('input', ()=>initModel());
+    randBtn.addEventListener('click', ()=>{ initModel(); });
+    runBtn.addEventListener('click', ()=>{
+      const input = Array.from({length: model.inputs}, ()=>Math.random());
+      const acts = feedforward(input);
+      console.log('NN input', input, 'output', acts[acts.length-1]);
+    });
+
+    initModel();
+
+    // ===== NLP Demo Code =====
+    const nlpSvg = document.getElementById('nlpSvg');
+    const nlpInput = document.getElementById('nlpInput');
+    const nlpRun = document.getElementById('nlpRun');
+
+    const positiveWords = ["good","love","happy","great","excellent"];
+    const negativeWords = ["bad","hate","sad","terrible","awful"];
+
+    function runNLP(){
+      const sentence = nlpInput.value.trim();
+      if(!sentence){alert("Please type a sentence");return;}
+      const tokens = sentence.split(/\s+/);
+      renderNLP(tokens);
+    }
+
+    function renderNLP(tokens){
+      nlpSvg.innerHTML = '';
+      const padding = 40;
+      const w = 900, h = 420;
+      const layers = [tokens.length, 4, 1];
+      const xStep = (w - padding*2) / (layers.length -1);
+      const coords = [];
+      layers.forEach((count, li)=>{
+        const x = padding + li * xStep;
+        const yStep = (h - padding*2) / (count -1 || 1);
+        coords[li] = [];
+        for(let n=0;n<count;n++){
+          const y = padding + (count===1? (h/2 -0) : n*yStep);
+          coords[li].push({x,y});
+          const circle = document.createElementNS('http://www.w3.org/2000/svg','circle');
+          circle.setAttribute('cx', x);
+          circle.setAttribute('cy', y);
+          circle.setAttribute('r', 20);
+          circle.setAttribute('class','neuron');
+          nlpSvg.appendChild(circle);
+          if(li===0){
+            const text = document.createElementNS('http://www.w3.org/2000/svg','text');
+            text.setAttribute('x', x);
+            text.setAttribute('y', y+5);
+            text.setAttribute('fill','#e6eef6');
+            text.setAttribute('font-size','10');
+            text.setAttribute('text-anchor','middle');
+            text.textContent = tokens[n];
+            nlpSvg.appendChild(text);
+          }
+        }
+      });
+      for(let li=0; li<layers.length-1; li++){
+        const from = coords[li];
+        const to = coords[li+1];
+        from.forEach(a=>{
+          to.forEach(b=>{
+            const line = document.createElementNS('http://www.w3.org/2000/svg','line');
+            line.setAttribute('x1', a.x);
+            line.setAttribute('y1', a.y);
+            line.setAttribute('x2', b.x);
+            line.setAttribute('y2', b.y);
+            line.setAttribute('stroke','#666');
+            line.setAttribute('stroke-width','2');
+            nlpSvg.appendChild(line);
+          });
+        });
+      }
+      // sentiment calc
+      let score=0;
+      tokens.forEach(t=>{
+        const low=t.toLowerCase();
+        if(positiveWords.includes(low)) score++;
+        if(negativeWords.includes(low)) score--;
+      });
+      const outputNode = coords[coords.length-1][0];
+      const color = score>0?"#00ff99":score<0?"#ff5555":"#bb88ff";
+      const outCircle = document.createElementNS('http://www.w3.org/2000/svg','circle');
+      outCircle.setAttribute('cx', outputNode.x);
+      outCircle.setAttribute('cy', outputNode.y);
+      outCircle.setAttribute('r', 30);
+      outCircle.setAttribute('fill', color);
+      nlpSvg.appendChild(outCircle);
+    }
+
+    nlpRun.addEventListener('click', runNLP);
+  </script>
+</body>
+</html>
